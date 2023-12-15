@@ -10,6 +10,8 @@ uint8_t boidCount = 10;
 bool predatorPresent = true;
 
 bool havePredator = false;
+uint8_t espeed = 1;
+
 
 uint8_t hue = 0;
 
@@ -29,14 +31,14 @@ void FlockEffect::activate()
 
     for (int i = 0; i < boidCount; i++) {
         boids[i] = Boid(15, 15);
-        boids[i].maxspeed = 0.380 * settings.speed / 127.0 + 0.380 / 2;
-        boids[i].maxforce = 0.015 * settings.speed / 127.0 + 0.015 / 2;
+        boids[i].maxspeed = 0.380 * espeed / 127.0 + 0.380 / 2;
+        boids[i].maxforce = 0.015 * espeed / 127.0 + 0.015 / 2;
     }
     predatorPresent = havePredator && random(0, 2) >= 1;
     if (predatorPresent) {
         predator = new Boid(31, 31);
-        predator->maxspeed = 0.385 * settings.speed / 127.0 + 0.385 / 2;
-        predator->maxforce = 0.020 * settings.speed / 127.0 + 0.020 / 2;
+        predator->maxspeed = 0.385 * espeed / 127.0 + 0.385 / 2;
+        predator->maxforce = 0.020 * espeed / 127.0 + 0.020 / 2;
         predator->neighbordist = 8.0;
         predator->desiredseparation = 0.0;
     }
@@ -59,8 +61,8 @@ void FlockEffect::tick()
 
     bool applyWind = random(0, 255) > 240;
     if (applyWind) {
-        wind->x = Boid::randomf() * 0.015f * settings.speed / 127.0f + 0.01f / 2;
-        wind->y = Boid::randomf() * 0.015f * settings.speed / 127.0f + 0.015f / 2;
+        wind->x = Boid::randomf() * 0.015f * espeed / 127.0f + 0.01f / 2;
+        wind->y = Boid::randomf() * 0.015f * espeed / 127.0f + 0.015f / 2;
     }
 
     CRGB color = ColorFromPalette(*myMatrix->GetColorPalette(settings.scale), hue);
@@ -114,9 +116,13 @@ void FlockEffect::initialize(const JsonObject &json)
     if (json.containsKey(F("predator"))) {
         havePredator = json[F("predator")];
     }
+    if (json.containsKey(F("espeed"))) {
+        espeed = json[F("espeed")];
+    }
 }
 
 void FlockEffect::writeSettings(JsonObject &json)
 {
     json[F("predator")] = havePredator;
+    json[F("espeed")] = espeed;
 }

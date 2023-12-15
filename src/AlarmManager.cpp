@@ -1,4 +1,6 @@
 #include "AlarmManager.h"
+#include "TimeClient.h"
+#include "MyMatrix.h"
 #include <list>
 
 namespace
@@ -13,8 +15,10 @@ namespace
             bool enabled = false;
     };
 
-    std::list<Alarm> alarms;
-
+    std::vector<Alarm> alarms;
+    uint8_t brightness = 0;
+    uint8_t alarmFadeMinutes = 1;
+    int alarmTicker = 0;
 } // namespace
 
 AlarmManager *AlarmManager::instance()
@@ -35,7 +39,28 @@ void AlarmManager::Initialize()
 
 void AlarmManager::loop() 
 {
+    Alarm alarm = alarms[timeClient->weekday()];
+    if (alarm.enabled && alarm.hour == timeClient->hoursInt() && 
+        (alarm.minute - alarmFadeMinutes == timeClient->minutesInt())) {
+        Serial.println("Alarm: " + alarm.day);
 
+        if (timeClient->secondsInt() > alarmTicker) {
+            alarmTicker = timeClient->secondsInt();
+
+            brightness = brightness + 255 / (alarmFadeMinutes * 60);
+            if (brightness > 255)
+            {
+                brightness = 255;
+            }
+
+            myMatrix->setBrightness(brightness);
+        }
+    }
+    else 
+    {
+        brightness = 0;
+        alarmTicker = 0;
+    }
 }
 
 void AlarmManager::processAlarmSettings(const JsonArray &root)

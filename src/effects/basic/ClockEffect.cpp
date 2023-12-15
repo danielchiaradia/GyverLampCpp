@@ -48,8 +48,6 @@ void ClockEffect::tick()
 
 void ClockEffect::activate()
 {
-    timeClient->setInterval(1 * 60 * 1000); // 1 min
-
     myMatrix->setTextWrap(false);
     myMatrix->setTextColor(hoursColor);
 }

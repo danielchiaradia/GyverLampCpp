@@ -12,10 +12,10 @@
 #include "effects/basic/ColorsEffect.h"
 #include "effects/basic/SnowEffect.h"
 #include "effects/basic/LightersEffect.h"
-#include "effects/basic/ClockEffect.h"
-#include "effects/basic/ClockHorizontal1Effect.h"
-#include "effects/basic/ClockHorizontal2Effect.h"
-#include "effects/basic/ClockHorizontal3Effect.h"
+// #include "effects/basic/ClockEffect.h"
+// #include "effects/basic/ClockHorizontal1Effect.h"
+// #include "effects/basic/ClockHorizontal2Effect.h"
+// #include "effects/basic/ClockHorizontal3Effect.h"
 #include "effects/basic/StarfallEffect.h"
 #include "effects/basic/DiagonalRainbowEffect.h"
 
@@ -69,9 +69,8 @@
 #include "effects/basic/RainNeoEffect.h"
 #include "effects/basic/TwinklesEffect.h"
 
-#include "effects/network/DMXEffect.h"
-
 #include "effects/basic/ScrollingTextEffect.h"
+#include "effects/basic/AlarmBlinkEffect.h"
 
 #include <map>
 
@@ -286,10 +285,10 @@ EffectsManager::EffectsManager()
     RegisterEffect<SnowEffect>(F("Snow"));
     RegisterEffect<MatrixEffect>(F("Matrix"));
     RegisterEffect<LightersEffect>(F("Lighters"));
-    RegisterEffect<ClockEffect>(F("Clock"));
-    RegisterEffect<ClockHorizontal1Effect>(F("ClockHorizontal1"));
-    RegisterEffect<ClockHorizontal2Effect>(F("ClockHorizontal2"));
-    RegisterEffect<ClockHorizontal3Effect>(F("ClockHorizontal3"));
+    // RegisterEffect<ClockEffect>(F("Clock"));
+    // RegisterEffect<ClockHorizontal1Effect>(F("ClockHorizontal1"));
+    // RegisterEffect<ClockHorizontal2Effect>(F("ClockHorizontal2"));
+    // RegisterEffect<ClockHorizontal3Effect>(F("ClockHorizontal3"));
     RegisterEffect<StarfallEffect>(F("Starfall"));
     RegisterEffect<DiagonalRainbowEffect>(F("DiagonalRainbow"));
     RegisterEffect<WaterfallEffect>(F("Waterfall"));
@@ -326,6 +325,6 @@ EffectsManager::EffectsManager()
     RegisterEffect<TwinklesEffect>(F("Twinkles"));
 //    RegisterEffect<SoundEffect>(F("Sound"));
 //    RegisterEffect<SoundStereoEffect>(F("Stereo"));
-    RegisterEffect<DMXEffect>(F("DMX"));
     RegisterEffect<ScrollingTextEffect>(F("Text"));
+    RegisterEffect<AlarmBlinkEffect>(F("AlarmBlink"));
 }

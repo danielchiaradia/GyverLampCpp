@@ -19,6 +19,7 @@
 #include "EffectsManager.h"
 #include "Settings.h"
 #include "TimeClient.h"
+#include "AlarmManager.h"
 
 #include "GyverButton.h"
 #include "LampWebServer.h"
@@ -348,9 +349,9 @@ void loop() {
         return;
     }
 
-    if (lampWebServer->isConnected()) {
-        timeClient->loop();
-    }
+    timeClient->loop();
+    alarmManager->loop();
+
     processButton();
 #if defined(SONOFF)
     digitalWrite(relayPin, mySettings->generalSettings.working);

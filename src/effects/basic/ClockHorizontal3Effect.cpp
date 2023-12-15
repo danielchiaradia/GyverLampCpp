@@ -68,8 +68,6 @@ void ClockHorizontal3Effect::tick()
 
 void ClockHorizontal3Effect::activate()
 {
-    timeClient->setInterval(1 * 60 * 1000); // 1 min
-
     myMatrix->setTextWrap(false);
     myMatrix->setTextColor(hoursColor);
 
@@ -86,7 +84,6 @@ void ClockHorizontal3Effect::activate()
 
 void ClockHorizontal3Effect::deactivate()
 {
-    timeClient->setInterval(0);
     uint8_t matrixRotation = myMatrix->getRotation();
     uint8_t settingsRotation = mySettings->matrixSettings.rotation;
     if (matrixRotation != settingsRotation) {

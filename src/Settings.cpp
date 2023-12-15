@@ -285,8 +285,8 @@ void Settings::processConfig(const String &message, uint32_t source)
     {
         DynamicJsonDocument doc(1024);
         if (DeserializationError err = deserializeJson(doc, message)) {
-            Serial.print(F("[processConfig] Error parsing json: "));
             Serial.println(err.c_str());
+            Serial.print(F("[processConfig] Error parsing json: "));
             return;
         }
 
@@ -456,8 +456,8 @@ bool Settings::readSettings()
        if (connectionObject.containsKey(F("ntpServer"))) {
            connectionSettings.ntpServer = connectionObject[F("ntpServer")].as<String>();
        }
-       if (connectionObject.containsKey(F("ntpOffset"))) {
-           connectionSettings.ntpOffset = connectionObject[F("ntpOffset")];
+       if (connectionObject.containsKey(F("ntpTimezone"))) {
+           connectionSettings.ntpTimezone = connectionObject[F("ntpTimezone")].as<String>();
        }
        if (connectionObject.containsKey(F("hostname"))) {
            connectionSettings.hostname = connectionObject[F("hostname")].as<String>();
@@ -684,7 +684,7 @@ void Settings::buildSettingsJson(JsonObject &root)
     connectionObject[F("apName")] = connectionSettings.apName;
     connectionObject[F("apPassword")] = connectionSettings.apPassword;
     connectionObject[F("ntpServer")] = connectionSettings.ntpServer;
-    connectionObject[F("ntpOffset")] = connectionSettings.ntpOffset;
+    connectionObject[F("ntpTimezone")] = connectionSettings.ntpTimezone;
     connectionObject[F("hostname")] = connectionSettings.hostname;
     connectionObject[F("ssid")] = connectionSettings.ssid;
     connectionObject[F("bssid")] = connectionSettings.bssid;
@@ -735,7 +735,7 @@ void Settings::buildJsonMqtt(JsonObject &root)
     root[F("speed")] = effectsManager->activeEffect()->settings.speed;
     root[F("enabled")] = effectsManager->activeEffect()->settings.enabled;
     root[F("scale")] = effectsManager->activeEffect()->settings.scale;
-    root[F("effect")] = effectsManager->activeEffect()->settings.name;
+    root[F("effect")] = effectsManager->activeEffect()->settings.id;
     root[F("localIp")] = WiFi.localIP().toString();
 #if defined(ESP8266)
     root[F("device")] = F("esp8266");

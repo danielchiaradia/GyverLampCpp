@@ -9,13 +9,14 @@ public:
     static void Initialize();
     static TimeClient *instance();
 
-    void loop();
-    void setInterval(uint32_t timerInterval);
-    void forceUpdate();
-    void readTime();
     String hours();
     String minutes();
     String seconds();
+    int hoursInt();
+    int minutesInt();
+    int secondsInt();
+    uint8_t weekday();
+    void loop();
 
 protected:
     TimeClient();

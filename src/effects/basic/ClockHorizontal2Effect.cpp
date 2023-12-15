@@ -64,8 +64,6 @@ void ClockHorizontal2Effect::tick()
 
 void ClockHorizontal2Effect::activate()
 {
-    timeClient->setInterval(1 * 60 * 1000); // 1 min
-
     myMatrix->setTextWrap(false);
 
     uint8_t matrixRotation = mySettings->matrixSettings.rotation;
@@ -81,7 +79,6 @@ void ClockHorizontal2Effect::activate()
 
 void ClockHorizontal2Effect::deactivate()
 {
-    timeClient->setInterval(0);
     uint8_t matrixRotation = myMatrix->getRotation();
     uint8_t settingsRotation = mySettings->matrixSettings.rotation;
     if (matrixRotation != settingsRotation) {

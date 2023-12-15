@@ -58,6 +58,7 @@ public:
         String apName;
         String apPassword;
         String ntpServer;
+        String ntpTimezone; // checkout for details https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv
         uint32_t ntpOffset = 10800;
         String hostname;
         String ssid;

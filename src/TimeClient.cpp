@@ -1,30 +1,13 @@
 #include "TimeClient.h"
 #include <WiFiUdp.h>
-#include <NTPClient.h>
-
+#include <time.h>
 #include "Settings.h"
 
 namespace  {
 
 TimeClient *object = nullptr;
-
-int timeOffset = 3 * 3600; // GMT + 3
-int updateInterval = 60 * 1000; // 1 min
-
-WiFiUDP *wifiUdp = nullptr;
-NTPClient *ntp = nullptr;
-
-uint32_t defaultInterval = 5 * 60 * 1000; // 5 min
-uint32_t interval = 0;
-uint32_t timer = 0;
-
-unsigned long hoursNum = 0;
-String hoursString = "88";
-unsigned long minutesNum = 0;
-String minutesString = "88";
-unsigned long secondsNum = 0;
-String secondsString = "88";
-
+time_t now;
+tm localTime;
 } // namespace
 
 void TimeClient::Initialize()
@@ -44,93 +27,53 @@ TimeClient *TimeClient::instance()
 
 void TimeClient::loop()
 {
-    if (!ntp) {
-        return;
-    }
-
-    if ((millis() - timer) < interval) {
-        return;
-    }
-
-    timer = millis();
-    ntp->update();
-
-    readTime();
-}
-
-void TimeClient::setInterval(uint32_t timerInterval)
-{
-    if (!ntp) {
-        return;
-    }
-
-    if (timerInterval == 0) {
-        interval = defaultInterval;
-    } else {
-        interval = timerInterval;
-    }
-    forceUpdate();
-}
-
-void TimeClient::forceUpdate()
-{
-    if (!ntp) {
-        return;
-    }
-
-    ntp->forceUpdate();
-
-    readTime();
-}
-
-void TimeClient::readTime()
-{
-    if (!ntp) {
-        return;
-    }
-
-    const unsigned long rawTime = ntp->getEpochTime();
-    hoursNum = (rawTime % 86400L) / 3600;
-    hoursString = hoursNum < 10 ? String(0) + String(hoursNum) : String(hoursNum);
-
-    minutesNum = (rawTime % 3600) / 60;
-    minutesString = minutesNum < 10 ? String(0) + String(minutesNum) : String(minutesNum);
-
-    secondsNum = rawTime % 60;
-    secondsString = secondsNum < 10 ? String(0) + String(secondsNum) : String(secondsNum);
+  time(&now);
+  localtime_r(&now, &localTime);
 }
 
 String TimeClient::hours()
 {
-    return hoursString;
+    return localTime.tm_hour < 10 ? String(0) + String(localTime.tm_hour) : String(localTime.tm_hour);
 }
 
 String TimeClient::minutes()
 {
-    return minutesString;
+    return localTime.tm_min < 10 ? String(0) + String(localTime.tm_min) : String(localTime.tm_min);
 }
 
 String TimeClient::seconds()
 {
-    return secondsString;
+    return localTime.tm_sec < 10 ? String(0) + String(localTime.tm_sec) : String(localTime.tm_sec);
+}
+
+int TimeClient::hoursInt()
+{
+    return localTime.tm_hour;
+}
+
+int TimeClient::minutesInt()
+{
+    return localTime.tm_min;
+}
+
+int TimeClient::secondsInt()
+{
+    return localTime.tm_sec;
+}
+
+uint8_t TimeClient::weekday() 
+{
+    if (localTime.tm_wday == 0) {
+        return 6;
+    }
+    
+    return localTime.tm_wday - 1;
 }
 
 TimeClient::TimeClient()
 {
-    wifiUdp = new WiFiUDP;
-
-    ntp = new NTPClient(
-        *wifiUdp,
-        mySettings->connectionSettings.ntpServer.c_str(),
-        mySettings->connectionSettings.ntpOffset,
-        updateInterval);
-    ntp->begin();
-
-    interval = defaultInterval;
-    timer = millis();
-
-    Serial.printf_P(
-        PSTR("Initializing GyverTimer: %s, offset: %d\n"),
-            mySettings->connectionSettings.ntpServer.c_str(),
-            timeOffset);
+    configTzTime(mySettings->connectionSettings.ntpTimezone.c_str(), 
+                 mySettings->connectionSettings.ntpServer.c_str(), 
+                 mySettings->connectionSettings.ntpServer.c_str(), 
+                 mySettings->connectionSettings.ntpServer.c_str());
 }

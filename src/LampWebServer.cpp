@@ -386,10 +386,15 @@ void LampWebServer::autoConnect()
     wifiManager.setHostname(mySettings->connectionSettings.hostname.c_str());
     wifiManager.setConnectRetries(3);
     wifiManager.setDarkMode(true);
-    wifiManager.autoConnect(mySettings->connectionSettings.apName.c_str(), 
-                            mySettings->connectionSettings.apPassword.c_str());
-
+    wifiManager.setEnableConfigPortal(false);
+    if (!wifiManager.autoConnect("Firelamp", 
+                                 "fire123")) {
+                            
+        wifiManager.startConfigPortal("FireLamp", "");
+    }
     webServer->begin();
+    mySettings->connectionSettings.apName = wifiManager.getWiFiSSID();
+    mySettings->connectionSettings.apPassword = wifiManager.getWiFiPass();
     wifiConnected = true;
     onConnectedCallback(wifiConnected);
 }
@@ -456,6 +461,35 @@ LampWebServer::LampWebServer(uint16_t webPort)
     });
     webServer->on(PSTR("/update"), HTTP_POST, updateRequestHandler, updateFileHandler, updateBodyHandler);
     webServer->on(PSTR("/updateSize"), HTTP_POST, updateSizeHandler);
+
+    webServer->on(PSTR("/effect"), HTTP_GET, [](AsyncWebServerRequest *request) {
+        int params = request->params();
+        for (int i = 0; i < params; i++) {
+            AsyncWebParameter* p = request->getParam(i);
+            if (p->name().equals("effect")) {
+                effectsManager->changeEffectById(p->value());
+            }
+            else if (p->name().equals("state")) {
+                if (p->value().equals("on")) {
+                    mySettings->generalSettings.working = true;    
+                }
+                else {
+                    mySettings->generalSettings.working = false;
+                }
+                
+                mySettings->saveLater();
+                if (lampWebServer) {
+                    lampWebServer->update();
+                }
+            }
+        }
+
+        PrettyAsyncJsonResponse *response = new PrettyAsyncJsonResponse(false);
+        JsonObject root = response->getRoot();
+        mySettings->buildJsonMqtt(root);
+        response->setLength();
+        request->send(response);
+    });
 }
 
 void LampWebServer::loop()
