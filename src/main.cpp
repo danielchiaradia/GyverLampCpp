@@ -27,7 +27,6 @@
 #include "effects/Effect.h"
 
 #include "Spectrometer.h"
-#include "MqttClient.h"
 
 namespace  {
 
@@ -121,9 +120,6 @@ void processButton()
         Serial.println(F("Single button"));
         mySettings->generalSettings.working = !mySettings->generalSettings.working;
         mySettings->saveLater();
-        if (mqtt) {
-            mqtt->update();
-        }
         if (lampWebServer) {
             lampWebServer->update();
         }
@@ -149,9 +145,6 @@ void processButton()
             stepDirection = -1;
         }
         mySettings->saveLater();
-        if (mqtt) {
-            mqtt->update();
-        }
         if (lampWebServer) {
             lampWebServer->update();
         }
@@ -169,9 +162,6 @@ void processButton()
         effectsManager->activeEffect()->settings.brightness = brightness;
         myMatrix->setBrightness(brightness);
         mySettings->saveLater();
-        if (mqtt) {
-            mqtt->update();
-        }
         if (lampWebServer) {
             lampWebServer->update();
         }
@@ -306,7 +296,6 @@ void setup() {
             }
             if (!setupMode) {
                 TimeClient::Initialize();
-                MqttClient::Initialize();
             }
         }
 

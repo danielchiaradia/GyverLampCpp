@@ -3,6 +3,7 @@
 #include "MyMatrix.h"
 #include "Settings.h"
 #include "effects/Effect.h"
+#include "AsyncJson.h"
 
 #if defined(ESP32)
 #include <Update.h>
@@ -469,6 +470,16 @@ LampWebServer::LampWebServer(uint16_t webPort)
             if (p->name().equals("effect")) {
                 effectsManager->changeEffectById(p->value());
             }
+            else if (p->name().equals("brightness")) {
+            //       const JsonObject effect = doc[F("data")];
+            // const String id = effect[F("i")];
+            // if (id == effectsManager->activeEffect()->settings.id) {
+            //     effectsManager->updateCurrentSettings(effect);
+            // } else {
+            //     effectsManager->updateSettingsById(id, effect);
+            // }
+            // saveLater();
+            }
             else if (p->name().equals("state")) {
                 if (p->value().equals("on")) {
                     mySettings->generalSettings.working = true;    
@@ -490,6 +501,41 @@ LampWebServer::LampWebServer(uint16_t webPort)
         response->setLength();
         request->send(response);
     });
+
+
+
+
+    // AsyncCallbackJsonWebHandler *handler = new AsyncCallbackJsonWebHandler("/effect", [](AsyncWebServerRequest *request, JsonVariant json)
+    //                                                                        {
+    //                                                                         //    JsonObject &jsonObj = json.as<JsonObject>();
+    //                                                                            // ...
+    //                                                                        });
+    // webServer->addHandler(handler);
+    
+    // webServer->on(PSTR("/effect"), HTTP_POST, [](AsyncWebServerRequest *request) {
+    //     request.content
+    //     DynamicJsonDocument doc(2048);
+    //     DeserializationError error = deserializeJson(doc, jsonData, len);
+    //     int params = request->params();
+    //     for (int i = 0; i < params; i++) {
+
+            
+    //         //       const JsonObject effect = doc[F("data")];
+    //         // const String id = effect[F("i")];
+    //         // if (id == effectsManager->activeEffect()->settings.id) {
+    //         //     effectsManager->updateCurrentSettings(effect);
+    //         // } else {
+    //         //     effectsManager->updateSettingsById(id, effect);
+    //         // }
+    //         // saveLater();
+    //         }
+
+    //     PrettyAsyncJsonResponse *response = new PrettyAsyncJsonResponse(false);
+    //     JsonObject root = response->getRoot();
+    //     mySettings->buildJsonMqtt(root);
+    //     response->setLength();
+    //     request->send(response);
+    // });
 }
 
 void LampWebServer::loop()

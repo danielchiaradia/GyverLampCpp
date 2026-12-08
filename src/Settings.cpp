@@ -3,7 +3,6 @@
 #include "AlarmManager.h"
 #include "MyMatrix.h"
 #include "LocalDNS.h"
-#include "MqttClient.h"
 #include "LampWebServer.h"
 
 #include <ESPAsyncWebServer.h>
@@ -316,9 +315,6 @@ void Settings::processConfig(const String &message, uint32_t source)
         }
     }
 
-    if (mqtt) {
-        mqtt->update();
-    }
     lampWebServer->update(source);
 }
 
@@ -357,9 +353,6 @@ void Settings::processCommandMqtt(const String &message)
         saveLater();
     }
 
-    if (mqtt) {
-        mqtt->update();
-    }
     lampWebServer->update();
 }
 
