@@ -209,6 +209,11 @@ void Settings::loop()
     }
 }
 
+bool Settings::effectsSavePending()
+{
+    return pendingSave & SaveEffects;
+}
+
 void Settings::saveLater(uint8_t what)
 {
     pendingSave |= what;
@@ -647,6 +652,10 @@ bool Settings::readEffects()
 
     for (JsonObject effect : root) {
         effectsManager->processEffectSettings(effect);
+    }
+
+    if (effectsManager->appendMissingEffects() > 0) {
+        saveLater(SaveEffects);
     }
 
     copyFile(effectsFileNameSave, effectsFileName);

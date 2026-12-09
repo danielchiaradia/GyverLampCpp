@@ -21,6 +21,9 @@ public:
 
     void processEffectSettings(const JsonObject &json);
     void processAllEffects();
+    // Appends registered effects that the saved list doesn't contain (new
+    // firmware, old effects file). Returns how many were added.
+    uint8_t appendMissingEffects();
 
     void next();
     void previous();

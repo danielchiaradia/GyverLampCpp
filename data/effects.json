@@ -64,6 +64,17 @@
     "b": 80
   },
   {
+    "i": "LavaLamp",
+    "n": "Lava Lamp",
+    "e": true,
+    "s": 128,
+    "l": 80,
+    "b": 120,
+    "waxColor": 16721920,
+    "liquidColor": 1703972,
+    "blobs": 5
+  },
+  {
     "i": "PlasmaNoise",
     "n": "Plasma 3D",
     "e": true,

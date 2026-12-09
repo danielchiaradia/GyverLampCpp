@@ -112,6 +112,8 @@ public:
     void loop();
     void reset();
     void saveLater(uint8_t what = SaveAll);
+    // True while effect changes are waiting to be written; effectMD5 is stale then.
+    bool effectsSavePending();
     void saveSettings();
     void saveEffects();
     void saveAlarms();

@@ -54,6 +54,7 @@
 #include "effects/basic/BouncingBallsEffect.h"
 #include "effects/basic/SpiralEffect.h"
 #include "effects/basic/MetaBallsEffect.h"
+#include "effects/basic/LavaLampEffect.h"
 #include "effects/basic/SinusoidEffect.h"
 #include "effects/basic/WaterfallPaletteEffect.h"
 #include "effects/basic/RainEffect.h"
@@ -71,6 +72,7 @@
 #include "effects/basic/ScrollingTextEffect.h"
 #include "effects/basic/AlarmBlinkEffect.h"
 
+#include <algorithm>
 #include <map>
 
 namespace  {
@@ -178,6 +180,21 @@ void EffectsManager::processAllEffects()
     for (auto effectPair : effectsMap) {
         effects.push_back(effectPair.second);
     }
+}
+
+uint8_t EffectsManager::appendMissingEffects()
+{
+    uint8_t added = 0;
+    for (auto effectPair : effectsMap) {
+        if (std::find(effects.begin(), effects.end(), effectPair.second) != effects.end()) {
+            continue;
+        }
+        effects.push_back(effectPair.second);
+        Serial.print(F("Added new effect: "));
+        Serial.println(effectPair.first);
+        ++added;
+    }
+    return added;
 }
 
 void EffectsManager::loop()
@@ -450,6 +467,7 @@ EffectsManager::EffectsManager()
     RegisterEffect<BouncingBallsEffect>(F("BouncingBalls"), 10);
     RegisterEffect<SpiralEffect>(F("Spiral"), 34);
     RegisterEffect<MetaBallsEffect>(F("MetaBalls"));
+    RegisterEffect<LavaLampEffect>(F("LavaLamp"));
     RegisterEffect<SinusoidEffect>(F("Sinusoid"));
     RegisterEffect<WaterfallPaletteEffect>(F("WaterfallPalette"), 10);
     RegisterEffect<RainEffect>(F("Rain"), 10);

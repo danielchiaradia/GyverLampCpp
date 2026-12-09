@@ -415,8 +415,11 @@ LampWebServer::LampWebServer(uint16_t webPort)
     webServer->serveStatic(PSTR("/settings.json"), FLASHFS, PSTR("/settings.json"), PSTR("no-cache"));
 
     webServer->on(PSTR("/effects"), HTTP_GET, [](AsyncWebServerRequest *request) {
+        // effectMD5 is the hash of the saved file. While a change waits for
+        // the delayed save it is stale, so don't validate or cache against it.
+        const bool pending = mySettings->effectsSavePending();
         AsyncWebHeader* etag = request->getHeader("If-None-Match");
-        if (etag && etag->value().equals(mySettings->effectMD5)) {
+        if (!pending && etag && etag->value().equals(mySettings->effectMD5)) {
             request->send(304);
         }
         else {
@@ -425,7 +428,11 @@ LampWebServer::LampWebServer(uint16_t webPort)
             mySettings->buildEffectsJson(root);
             response->setLength();
             response->setContentType("application/json");
-            response->addHeader("ETag", mySettings->effectMD5);
+            if (pending) {
+                response->addHeader("Cache-Control", "no-store");
+            } else {
+                response->addHeader("ETag", mySettings->effectMD5);
+            }
             request->send(response);
         }
     });

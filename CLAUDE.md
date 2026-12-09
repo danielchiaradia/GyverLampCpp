@@ -64,7 +64,7 @@ Every subsystem is a singleton created by a static `Initialize()` and reached th
   - In [src/EffectsManager.cpp](src/EffectsManager.cpp), add the `#include` and `RegisterEffect<T>(F("Id"), baseRate)`.
   - In [data/effects.json](data/effects.json), add an entry whose `"i"` matches that Id.
 - The effect list, its order, and which effects are enabled all come from `effects.json`:
-  - An effect that is registered but missing from the JSON is never used.
+  - An effect that is registered but missing from the saved JSON (new firmware, old `.save` file) is appended at the end with its constructor defaults by `appendMissingEffects()`, and the list is saved. Set the effect's default name, scale and brightness in its constructor for this case.
   - A JSON entry with no registered effect is skipped with "Missing effect".
   - Only when `effects.json` is missing entirely are all registered effects used, in `std::map` order.
 - Effect JSON keys are short: `i` id, `n` name, `e` enabled, `s` speed (128 = 1x), `l` scale, `b` brightness. Extra keys from `writeSettings()` appear in the web UI automatically: whole numbers as 0–255 sliders, booleans as switches, keys containing `color` as colour pickers. `Effect::update()` also accepts long names (`name`, `speed`, `scale`, `brightness`).
