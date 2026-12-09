@@ -13,7 +13,8 @@ Arduino/PlatformIO firmware for a 16x16 WS2812 LED matrix lamp (a C++ rewrite of
 There are no unit tests (`test/` holds only the PlatformIO placeholder) and no linter. A change is checked by compiling `esp32dev`.
 
 - **Platform pin:** the ESP32 envs pin `espressif32@3.5.0` (Arduino core 1.0.6). FastLED 3.4.0 and `MyLedController32` need `esp_intr.h`, which later platform versions removed.
-- **Size:** the app slot is nearly full (about 97% used), so watch the `Flash:` line in the build output.
+- **Library pins:** libraries are pinned to versions that work with Arduino core 1.0.6. Unpinned registry names now resolve to forks that need newer cores: `AsyncTCP` and `ESP Async WebServer` both resolve to forks, and the me-no-dev web server package is gone from the registry. The web server is pinned to me-no-dev commit `a84f169`, where regex routes need `-DASYNCWEBSERVER_REGEX`. Leaving regex out saves about 190 KB of `std::regex`/locale code, and this project uses no `^…$` routes.
+- **Size:** the app slot is about 83% used. Watch the `Flash:` line in the build output.
 - **Speed:** a clean build takes a few minutes (deep library dependency scan), so run it in the background.
 
 ```sh
