@@ -80,7 +80,7 @@ Every subsystem is a singleton created by a static `Initialize()` and reached th
 - While a save is running, `busy` is set:
   - `processConfig` queues incoming messages into `pendingConfig`.
   - Button handling ignores input.
-- `serializeSize` (512*22) caps the ArduinoJson document used for effects. Adding many effects can overflow it.
+- `serializeSize` (512*32) caps the ArduinoJson document used for effects. Adding many effects can overflow it.
 
 ### Web server / control API
 

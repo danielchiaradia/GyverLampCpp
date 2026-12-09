@@ -55,6 +55,12 @@
 #include "effects/basic/SpiralEffect.h"
 #include "effects/basic/MetaBallsEffect.h"
 #include "effects/basic/LavaLampEffect.h"
+#include "effects/ambient/NorthernLightsEffect.h"
+#include "effects/ambient/NebulaEffect.h"
+#include "effects/ambient/FirefliesEffect.h"
+#include "effects/ambient/TwilightEffect.h"
+#include "effects/ambient/HelixEffect.h"
+#include "effects/ambient/EmbersEffect.h"
 #include "effects/basic/SinusoidEffect.h"
 #include "effects/basic/WaterfallPaletteEffect.h"
 #include "effects/basic/RainEffect.h"
@@ -468,6 +474,12 @@ EffectsManager::EffectsManager()
     RegisterEffect<SpiralEffect>(F("Spiral"), 34);
     RegisterEffect<MetaBallsEffect>(F("MetaBalls"));
     RegisterEffect<LavaLampEffect>(F("LavaLamp"));
+    RegisterEffect<NorthernLightsEffect>(F("NorthernLights"));
+    RegisterEffect<NebulaEffect>(F("Nebula"));
+    RegisterEffect<FirefliesEffect>(F("Fireflies"));
+    RegisterEffect<TwilightEffect>(F("Twilight"));
+    RegisterEffect<HelixEffect>(F("Helix"));
+    RegisterEffect<EmbersEffect>(F("Embers"));
     RegisterEffect<SinusoidEffect>(F("Sinusoid"));
     RegisterEffect<WaterfallPaletteEffect>(F("WaterfallPalette"), 10);
     RegisterEffect<RainEffect>(F("Rain"), 10);

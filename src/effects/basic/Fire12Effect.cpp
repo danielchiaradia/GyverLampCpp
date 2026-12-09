@@ -6,6 +6,11 @@ uint8_t cooling = 70;
 uint8_t sparking = 130;
 uint8_t fireSmoothing = 80;
 
+// Colour like Fire: scale is the hue (scale * 2.55), hotter cells shift up
+// to kHotHueShift towards yellow. Off: scale picks a palette.
+bool fireHue = true;
+const uint8_t kHotHueShift = 25;
+
 uint8_t fireBase = 3;
 uint8_t** noise3d = nullptr;
 
@@ -55,16 +60,20 @@ void Fire12Effect::tick()
             noise3d[x][j] = qadd8(noise3d[x][j], random(160, 255));
         }
         // Step 4.  Map from heat cells to LED colors
-        if (settings.scale > 50) {
-            for (int y = 0; y < mySettings->matrixSettings.height; y++) {
-                // Blend new data with previous frame. Average data between neighbouring pixels
-                myMatrix->blendPixelXY(x, y, ColorFromPalette(*myMatrix->GetFirePalette((settings.scale - 50) * 2), ((noise3d[x][y] * 0.7f) + (noise3d[myMatrix->wrapX(x + 1)][y] * 0.3f))), fireSmoothing);
+        for (int y = 0; y < mySettings->matrixSettings.height; y++) {
+            // Average data between neighbouring pixels
+            const uint8_t heat = (noise3d[x][y] * 0.7f) + (noise3d[myMatrix->wrapX(x + 1)][y] * 0.3f);
+            CRGB color;
+            if (fireHue) {
+                const uint8_t hue = static_cast<uint8_t>(static_cast<uint16_t>(settings.scale * 2.55f));
+                color = CHSV(hue + scale8(heat, kHotHueShift), 255, heat);
+            } else if (settings.scale > 50) {
+                color = ColorFromPalette(*myMatrix->GetFirePalette((settings.scale - 50) * 2), heat);
+            } else {
+                color = ColorFromPalette(*myMatrix->GetColorPalette(settings.scale * 2), heat);
             }
-        } else {
-            for (int y = 0; y < mySettings->matrixSettings.height; y++) {
-                // Blend new data with previous frame. Average data between neighbouring pixels
-                myMatrix->blendPixelXY(x, y, ColorFromPalette(*myMatrix->GetColorPalette(settings.scale * 2), ((noise3d[x][y] * 0.7f) + (noise3d[myMatrix->wrapX(x + 1)][y] * 0.3f))), fireSmoothing);
-            }
+            // Blend new data with previous frame.
+            myMatrix->blendPixelXY(x, y, color, fireSmoothing);
         }
     }
 }
@@ -81,6 +90,9 @@ void Fire12Effect::initialize(const JsonObject &json)
     if (json.containsKey(F("smoothing"))) {
         fireSmoothing = json[F("smoothing")];
     }
+    if (json.containsKey(F("fireHue"))) {
+        fireHue = json[F("fireHue")];
+    }
 }
 
 void Fire12Effect::writeSettings(JsonObject &json)
@@ -88,4 +100,5 @@ void Fire12Effect::writeSettings(JsonObject &json)
     json[F("cooling")] = cooling;
     json[F("sparking")] = sparking;
     json[F("smoothing")] = fireSmoothing;
+    json[F("fireHue")] = fireHue;
 }

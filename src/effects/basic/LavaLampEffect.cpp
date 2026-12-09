@@ -1,6 +1,12 @@
 #include "LavaLampEffect.h"
+#include "effects/ambient/AmbientUtil.h"
 
 namespace {
+
+using ambient::clamp01;
+using ambient::randomFloat;
+using ambient::readColor;
+using ambient::wrapDx;
 
 // --- Physics (pixels, virtual seconds; tuned for a 16 px tall matrix) ---
 // Upward acceleration per unit of temperature above neutral (0.5).
@@ -59,41 +65,6 @@ uint8_t activeBlobs = 0;
 uint32_t waxColor = 0xFF2800;
 uint32_t liquidColor = 0x1A0024;
 uint8_t blobCount = 5;
-
-float randomFloat(float from, float to)
-{
-    return from + (to - from) * (random(10001) / 10000.0f);
-}
-
-float clamp01(float value)
-{
-    return value < 0.0f ? 0.0f : (value > 1.0f ? 1.0f : value);
-}
-
-// Horizontal offset from b to a the short way around the rod.
-float wrapDx(float a, float b, float width)
-{
-    float d = a - b;
-    if (d > width / 2) {
-        d -= width;
-    } else if (d < -width / 2) {
-        d += width;
-    }
-    return d;
-}
-
-uint32_t readColor(const JsonVariant &color, uint32_t fallback)
-{
-    if (color.is<uint32_t>()) {
-        return color.as<uint32_t>();
-    }
-    if (color.is<JsonObject>()) {
-        return color["r"].as<uint8_t>() << 16 |
-               color["g"].as<uint8_t>() << 8 |
-               color["b"].as<uint8_t>();
-    }
-    return fallback;
-}
 
 float baseRadius(uint8_t scale)
 {

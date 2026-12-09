@@ -14,7 +14,7 @@
 
 namespace {
 
-const size_t serializeSize = 512 * 22;
+const size_t serializeSize = 512 * 32;
 
 Settings *object = nullptr;
 
