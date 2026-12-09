@@ -3,19 +3,20 @@
 MetaBallsEffect::MetaBallsEffect(const String &id)
     : Effect(id)
 {
-
+    timing = Timing::Continuous;
 }
 
 void MetaBallsEffect::tick()
 {
-    float speed = settings.speed / 127.0;
+    // Old default speed 100 of 127; the effect clock now does the scaling.
+    const float speed = 100 / 127.0f;
 
     // get some 2 random moving points
-    uint8_t x2 = inoise8(millis() * speed, 25355, 685 ) / mySettings->matrixSettings.width;
-    uint8_t y2 = inoise8(millis() * speed, 355, 11685 ) / mySettings->matrixSettings.height;
+    uint8_t x2 = inoise8(effectMillis() * speed, 25355, 685 ) / mySettings->matrixSettings.width;
+    uint8_t y2 = inoise8(effectMillis() * speed, 355, 11685 ) / mySettings->matrixSettings.height;
 
-    uint8_t x3 = inoise8(millis() * speed, 55355, 6685 ) / mySettings->matrixSettings.width;
-    uint8_t y3 = inoise8(millis() * speed, 25355, 22685 ) / mySettings->matrixSettings.height;
+    uint8_t x3 = inoise8(effectMillis() * speed, 55355, 6685 ) / mySettings->matrixSettings.width;
+    uint8_t y3 = inoise8(effectMillis() * speed, 25355, 22685 ) / mySettings->matrixSettings.height;
 
     // and one Lissajou function
     uint8_t x1 = beatsin8(23 * speed, 0, 15);

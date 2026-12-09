@@ -86,11 +86,16 @@ data/effects.json - default options for effects
     i - id of effect, should match one in src/EffectsManager.cpp
     n - name of efect visible in ui and Home Assistant
     e - effect enabled (will be ignored when pressing the button)
-    s - effect speed
+    s - effect speed: 128 is normal speed, every 42 steps up or down doubles or halves it (0 = 1/8x, 255 = 8x)
     l - effect scale
     b - effect brightness
 
 data/settings.json - main settings of firmware
+
+    version - settings format version. Older saved settings are migrated at boot; leave it as is.
+    saveDelay - ms after the last change before settings are written to flash (default 10000)
+    logInterval - if above 0, print free heap and frame statistics to serial every this many ms
+
 matrix - settings of matrix
 
     pin - GPIO number of pin used to communicate with matrix leds
@@ -98,6 +103,7 @@ matrix - settings of matrix
     values should be combined. Example: NEO_MATRIX_ZIGZAG + NEO_MATRIX_BOTTOM + NEO_MATRIX_RIGHT + NEO_MATRIX_ROWS (or NEO_MATRIX_COLUMNS) = 11 (or 15). Matrix test effect at boot: Pixels started from left bottom. Red is horizontal from left to right, Green is vertical from bottom to top.
     rotation - value from 0 to 3, each value by +90 degree.
     dither - enable or disable dithering: https://github.com/FastLED/FastLED/wiki/FastLED-Temporal-Dithering
+    fps - LED refresh rate in frames per second (10-100, default 50). Effect speed does not change it.
 
 connection - connection settings
 

@@ -9,10 +9,13 @@ namespace  {
 AlarmBlinkEffect::AlarmBlinkEffect(const String &id)
     : Effect(id)
 {
+    // A wake-up alarm blinks at a fixed rate, crisp.
+    speedAware = false;
+    interpolate = false;
 }
 
 void AlarmBlinkEffect::activate() {
-    passed = millis();
+    passed = 0;
 }
 
 void AlarmBlinkEffect::tick()

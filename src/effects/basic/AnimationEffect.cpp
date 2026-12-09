@@ -872,32 +872,30 @@ AnimationEffect::AnimationEffect(const String &id)
 
 void AnimationEffect::tick()
 {
-    if (settings.speed != 255)  {
-        if (GIFframe > 24) {
-            GIFframe = 0;
-        }
-        if (GIFframe > 0 && GIFframe < 3) {
-            if (random(2) == 0) {
-                GIFshiftx++;
-                if (GIFshiftx > 31) GIFshiftx = 0;
-            }
-        }
-        if (GIFframe > 11 && GIFframe < 14) {
-            if (random(2) == 0) {
-                GIFshifty++;
-                if (GIFshifty > 31) {
-                    GIFshifty = 0;
-                }
-            }
-        }
-
-        for (uint8_t x = 0; x < mySettings->matrixSettings.width ; x++) {
-            for (uint8_t y = 0; y < mySettings->matrixSettings.height; y++) {
-                myMatrix->drawPixelXY(x, y, CHSV(settings.scale * 2.55, 255 - pgm_read_byte(&aquariumGIF[GIFframe][(y + GIFshifty) % 32][(x + GIFshiftx) % 32]) * causticBr / 100, 255));
-            }
-        }
-        GIFframe++;
+    if (GIFframe > 24) {
+        GIFframe = 0;
     }
+    if (GIFframe > 0 && GIFframe < 3) {
+        if (random(2) == 0) {
+            GIFshiftx++;
+            if (GIFshiftx > 31) GIFshiftx = 0;
+        }
+    }
+    if (GIFframe > 11 && GIFframe < 14) {
+        if (random(2) == 0) {
+            GIFshifty++;
+            if (GIFshifty > 31) {
+                GIFshifty = 0;
+            }
+        }
+    }
+
+    for (uint8_t x = 0; x < mySettings->matrixSettings.width ; x++) {
+        for (uint8_t y = 0; y < mySettings->matrixSettings.height; y++) {
+            myMatrix->drawPixelXY(x, y, CHSV(settings.scale * 2.55, 255 - pgm_read_byte(&aquariumGIF[GIFframe][(y + GIFshifty) % 32][(x + GIFshiftx) % 32]) * causticBr / 100, 255));
+        }
+    }
+    GIFframe++;
 }
 
 void AnimationEffect::activate()

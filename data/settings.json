@@ -1,6 +1,8 @@
 {
+  "version": 2,
   "activeEffect": 0,
   "logInterval": 0,
+  "saveDelay": 10000,
   "matrix": {
     "pin": 21,
     "width": 16,
@@ -10,7 +12,8 @@
     "maxBrightness": 255,
     "currentLimit": 1500,
     "rotation": 3,
-    "dither": true
+    "dither": true,
+    "fps": 50
   },
   "connection": {
     "mdns": "firelamp",

@@ -3,6 +3,8 @@
 MadnessNoiseEffect::MadnessNoiseEffect(const String &id)
     : NoiseEffect(id)
 {
+    // Old default: +50 per frame at about 17 fps.
+    zVelocity = 860.0f;
 }
 
 void MadnessNoiseEffect::tick()

@@ -2,7 +2,6 @@
 
 namespace {
 
-uint8_t hue = 0;
 uint8_t hueStep = 8;
 uint16_t twirlFactor = 300;
 
@@ -14,7 +13,7 @@ float ratio = 0.0f;
 TwirlRainbowEffect::TwirlRainbowEffect(const String &id)
     : Effect(id)
 {
-
+    timing = Timing::Continuous;
 }
 
 void TwirlRainbowEffect::activate()
@@ -25,7 +24,8 @@ void TwirlRainbowEffect::activate()
 
 void TwirlRainbowEffect::tick()
 {
-    hue += hueStep;
+    // hueStep per 100 ms at 1x (was +hueStep per 100 ms step).
+    const uint8_t hue = effectMillis() * hueStep / 100;
     float factor = (twirlFactor / 100.0f) * (settings.scale / 100.0f);
     for (uint8_t x = 0; x < mySettings->matrixSettings.width; x++) {
         for (uint8_t y = 0; y < mySettings->matrixSettings.height; y++) {

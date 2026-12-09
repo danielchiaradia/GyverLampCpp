@@ -36,6 +36,14 @@ public:
 
     void matrixTest();
 
+    // Effects draw into the simulation buffer (getLeds()). These copy it to
+    // the LEDs: show() as is, showInterpolated() blended with the snapshot
+    // taken before the last simulation step (alpha 0 = snapshot, 255 = now).
+    // Hides FastLED_NeoMatrix::show(), so call it through MyMatrix.
+    void show();
+    void snapshot();
+    void showInterpolated(uint8_t alpha);
+
     void clear(bool shouldShow = false);
     void fill(CRGB color, bool shouldShow = false);
     void fillProgress(double progress);

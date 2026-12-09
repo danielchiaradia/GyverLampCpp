@@ -62,7 +62,6 @@ void ClockHorizontal3Effect::tick()
         myMatrix->print(time[index]);
     }
 
-    myMatrix->show();
     delay(10);
 }
 

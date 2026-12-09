@@ -15,6 +15,7 @@ uint32_t maxBrightness = 255;
 ColorEffect::ColorEffect(const String &id)
     : Effect(id)
 {
+    timing = Timing::Continuous;
 }
 
 void ColorEffect::tick()
@@ -29,7 +30,7 @@ void ColorEffect::tick()
     }
 
     if (breath) {
-        float dV = ((exp(sin(frequency / 100.0 * millis()/2000.0*PI)) -0.36787944) * ((maxBrightness - minBrightness) / 2.35040238));
+        float dV = ((exp(sin(frequency / 100.0 * effectMillis()/2000.0*PI)) -0.36787944) * ((maxBrightness - minBrightness) / 2.35040238));
         // uint8_t fade = map((uint8_t) dV, 0, 134, minBrightness, maxBrightness);
         color.fadeToBlackBy(dV);
     }

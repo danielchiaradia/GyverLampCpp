@@ -3,7 +3,6 @@
 #include "MyMatrix.h"
 #include "Settings.h"
 #include "effects/Effect.h"
-#include "AsyncJson.h"
 
 #if defined(ESP32)
 #include <Update.h>
@@ -488,7 +487,7 @@ LampWebServer::LampWebServer(uint16_t webPort)
                     mySettings->generalSettings.working = false;
                 }
                 
-                mySettings->saveLater();
+                mySettings->saveLater(Settings::SaveSettings);
                 if (lampWebServer) {
                     lampWebServer->update();
                 }

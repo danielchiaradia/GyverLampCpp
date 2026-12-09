@@ -3,6 +3,8 @@
 namespace {
 
 bool isColored = false;
+// Trail: how much of each pixel survives a step (255 = never fades). Formerly 255 - speed.
+uint8_t tail = 155;
 
 float bballsGRAVITY = 9.81f;
 uint8_t bballsH0 = 1;
@@ -49,7 +51,7 @@ void BouncingBallsEffect::activate()
     for (int i = 0 ; i < bballsNUM ; i++) {
         bballsCOLOR[i] = random8();
         bballsX[i] = random8(0, mySettings->matrixSettings.width);
-        bballsTLast[i] = millis();
+        bballsTLast[i] = effectMillis();
         bballsPos[i] = 0;
         bballsVImpact[i] = bballsVImpact0;
         bballsCOR[i] = 0.90f - float(i) / pow(bballsNUM, 2);
@@ -73,16 +75,16 @@ void BouncingBallsEffect::tick()
 {
     float bballsHi = 0;
     float bballsTCycle = 0;
-    myMatrix->dimAll(255 - settings.speed);
+    myMatrix->dimAll(tail);
     for (int i = 0 ; i < bballsNUM ; i++) {
         //leds[XY(bballsX[i], bballsPos[i])] = CRGB::Black;
 
-        bballsTCycle =  millis() - bballsTLast[i];
+        bballsTCycle =  effectMillis() - bballsTLast[i];
 
         bballsHi = -0.5f * bballsGRAVITY * pow(bballsTCycle / 1000.0f , 2.0f) + bballsVImpact[i] * bballsTCycle / 1000.0f;
 
         if ( bballsHi < 0 ) {
-            bballsTLast[i] = millis();
+            bballsTLast[i] = effectMillis();
             bballsHi = 0;
             bballsVImpact[i] = bballsCOR[i] * bballsVImpact[i];
 
@@ -118,9 +120,13 @@ void BouncingBallsEffect::initialize(const JsonObject &json)
     if (json.containsKey(F("colored"))) {
         isColored = json[F("colored")];
     }
+    if (json.containsKey(F("tail"))) {
+        tail = json[F("tail")];
+    }
 }
 
 void BouncingBallsEffect::writeSettings(JsonObject &json)
 {
     json[F("colored")] = isColored;
+    json[F("tail")] = tail;
 }

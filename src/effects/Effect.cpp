@@ -11,11 +11,6 @@ Effect::~Effect()
 
 }
 
-void Effect::Process() {
-    tick();
-    myMatrix->show();
-}
-
 void Effect::initialize(const JsonObject &json)
 {
     update(json);

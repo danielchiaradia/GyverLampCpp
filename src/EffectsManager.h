@@ -12,7 +12,12 @@ public:
     static EffectsManager *instance();
     static void Initialize();
 
+    // Renders one frame when the next one is due (fixed rate, matrix.fps).
     void loop();
+    // Restarts frame pacing, for example after the lamp was off.
+    void resetTiming();
+    // Prints frame statistics since the previous call.
+    void logStats();
 
     void processEffectSettings(const JsonObject &json);
     void processAllEffects();

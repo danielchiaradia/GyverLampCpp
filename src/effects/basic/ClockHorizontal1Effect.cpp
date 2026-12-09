@@ -84,7 +84,6 @@ void ClockHorizontal1Effect::tick()
         myMatrix->print(time2.substring(dotIndex2));
     }
 
-    myMatrix->show();
     delay(10);
 }
 

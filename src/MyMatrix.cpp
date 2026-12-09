@@ -11,7 +11,12 @@ namespace  {
 
 uint16_t numLeds = 0;
 
+// Simulation buffer: effects draw into it and read it back.
 CRGB* leds = nullptr;
+// Copy of leds taken just before each simulation step, for interpolation.
+CRGB* prevLeds = nullptr;
+// Buffer FastLED sends to the LEDs.
+CRGB* outLeds = nullptr;
 
 MyMatrix *object = nullptr;
 
@@ -107,7 +112,9 @@ void MyMatrix::Initialize()
 
     numLeds = sizeWidth * sizeHeight;
     leds = new CRGB[numLeds]();
-    FastLED.addLeds<WS2812CustomController, GRB>(leds, numLeds);
+    prevLeds = new CRGB[numLeds]();
+    outLeds = new CRGB[numLeds]();
+    FastLED.addLeds<WS2812CustomController, GRB>(outLeds, numLeds);
 
     uint8_t maxBrightness = mySettings->matrixSettings.maxBrightness;
     Serial.printf_P(PSTR("Set max brightness to: %u\n"), maxBrightness);
@@ -193,7 +200,7 @@ void MyMatrix::fill(CRGB color, bool shouldShow)
 
 void MyMatrix::fillProgress(double progress)
 {
-    FastLED.clear();
+    fill_solid(leds, numLeds, CRGB::Black);
 
     const uint16_t number = static_cast<uint16_t>(numLeds * progress);
     const uint8_t fullRows = static_cast<uint8_t>(number / width());
@@ -215,6 +222,25 @@ void MyMatrix::fillProgress(double progress)
     setPassThruColor();
     delay(1);
 
+    show();
+}
+
+void MyMatrix::show()
+{
+    memcpy(outLeds, leds, sizeof(CRGB) * numLeds);
+    FastLED.show();
+}
+
+void MyMatrix::snapshot()
+{
+    memcpy(prevLeds, leds, sizeof(CRGB) * numLeds);
+}
+
+void MyMatrix::showInterpolated(uint8_t alpha)
+{
+    for (uint16_t i = 0; i < numLeds; i++) {
+        outLeds[i] = blend(prevLeds[i], leds[i], alpha);
+    }
     FastLED.show();
 }
 
@@ -306,7 +332,7 @@ void MyMatrix::matrixTest()
 
 void MyMatrix::clear(bool shouldShow)
 {
-    FastLED.clear();
+    fill_solid(leds, numLeds, CRGB::Black);
     if (shouldShow) {
         delay(1);
         show();

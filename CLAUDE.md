@@ -4,11 +4,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Arduino/PlatformIO firmware for a 16x16 WS2812 LED matrix lamp (a C++ rewrite of AlexGyver's GyverLamp). This fork mainly targets **ESP32** (`esp32dev`, the default env). The ESP8266 envs (`nodemcu`, `esp01s`, `sonoff-r1`, `sonoff-r1-4m`) are still built in CI. Platform differences are handled with `#if defined(ESP32)` / `ESP8266` / `SONOFF` guards. Filesystem access goes through the `FLASHFS` macro, which is SPIFFS on ESP32 and LittleFS on ESP8266.
+Arduino/PlatformIO firmware for a 16x16 WS2812 LED matrix lamp (a C++ rewrite of AlexGyver's GyverLamp). Platform differences are handled with `#if defined(ESP32)` / `ESP8266` / `SONOFF` guards. Filesystem access goes through the `FLASHFS` macro, which is SPIFFS on ESP32 and LittleFS on ESP8266.
+
+**Focus on ESP32 only.** The lamp is an ESP32 (`esp32dev`, the default env), so build, check and size changes only against `esp32dev`. Don't build, test or work around problems in the ESP8266 envs (`nodemcu`, `esp01s`, `sonoff-r1`, `sonoff-r1-4m`), even though they are still in `platformio.ini` and CI.
 
 ## Commands
 
-There are no unit tests (`test/` holds only the PlatformIO placeholder) and no linter. A change is checked by compiling it.
+There are no unit tests (`test/` holds only the PlatformIO placeholder) and no linter. A change is checked by compiling `esp32dev`.
+
+- **Platform pin:** the ESP32 envs pin `espressif32@3.5.0` (Arduino core 1.0.6). FastLED 3.4.0 and `MyLedController32` need `esp_intr.h`, which later platform versions removed.
+- **Size:** the app slot is nearly full (about 97% used), so watch the `Flash:` line in the build output.
+- **Speed:** a clean build takes a few minutes (deep library dependency scan), so run it in the background.
 
 ```sh
 pio run -e esp32dev                      # build firmware
@@ -45,16 +51,22 @@ Every subsystem is a singleton created by a static `Initialize()` and reached th
 
 ### Effects
 
-- Base class: [src/effects/Effect.h](src/effects/Effect.h). Subclasses implement `tick()` and may override `activate()`/`deactivate()`/`update()`. Each effect draws into `myMatrix`, a `FastLED_NeoMatrix` subclass with XY helpers in [src/MyMatrix.h](src/MyMatrix.h). `Process()` calls `myMatrix->show()`.
-- `EffectSettings.speed` is used as the **frame delay in ms** in `EffectsManager::loop()`, not as a speed multiplier.
+- Base class: [src/effects/Effect.h](src/effects/Effect.h). Subclasses implement `tick()` and may override `activate()`/`deactivate()`/`update()`. Each effect draws into `myMatrix`, a `FastLED_NeoMatrix` subclass with XY helpers in [src/MyMatrix.h](src/MyMatrix.h). Effects never call `show()`; `EffectsManager` does.
+- **Timing** (design: [docs/plans/smooth-animation.md](docs/plans/smooth-animation.md)):
+  - `EffectsManager::loop()` sends frames to the LEDs at a fixed rate (`matrix.fps`, default 50).
+  - `speed` is relative: 128 = 1x, ±42.5 doubles or halves it. It scales the **effect clock**. Effects must read time through `effectMillis()` / `effectDelta()`, never `millis()`. FastLED's `beat*`, `beatsin*` and `EVERY_N_*` use the effect clock too, because of `-DUSE_GET_MILLISECOND_TIMER` and `get_millisecond_timer()`.
+  - A `Stepped` effect (the default) runs `tick()` as one simulation step, `baseRate × speed factor` times per second. The output is crossfaded between the last two steps (`interpolate`).
+  - A `Continuous` effect runs `tick()` once per frame and draws the image as a function of the effect clock.
+  - Don't use `speed` for anything else inside an effect.
+- **Buffers:** `MyMatrix` has three. `getLeds()` is the simulation buffer, which effects draw into and read back. There is also a snapshot taken before each step, and the output buffer FastLED is bound to. Clear and fill through `MyMatrix`, never `FastLED.clear()`.
 - **Adding an effect takes two places:**
-  - In [src/EffectsManager.cpp](src/EffectsManager.cpp), add the `#include` and `RegisterEffect<T>(F("Id"))`.
+  - In [src/EffectsManager.cpp](src/EffectsManager.cpp), add the `#include` and `RegisterEffect<T>(F("Id"), baseRate)`.
   - In [data/effects.json](data/effects.json), add an entry whose `"i"` matches that Id.
 - The effect list, its order, and which effects are enabled all come from `effects.json`:
   - An effect that is registered but missing from the JSON is never used.
   - A JSON entry with no registered effect is skipped with "Missing effect".
   - Only when `effects.json` is missing entirely are all registered effects used, in `std::map` order.
-- Effect JSON keys are short: `i` id, `n` name, `e` enabled, `s` speed, `l` scale, `b` brightness. `Effect::update()` also accepts long names (`name`, `speed`, `scale`, `brightness`).
+- Effect JSON keys are short: `i` id, `n` name, `e` enabled, `s` speed (128 = 1x), `l` scale, `b` brightness. Extra keys from `writeSettings()` appear in the web UI automatically: whole numbers as 0–255 sliders, booleans as switches, keys containing `color` as colour pickers. `Effect::update()` also accepts long names (`name`, `speed`, `scale`, `brightness`).
 - Removing an effect from the build means commenting out both its include and its `RegisterEffect` line.
 
 ### Settings persistence
@@ -62,7 +74,8 @@ Every subsystem is a singleton created by a static `Initialize()` and reached th
 [src/Settings.cpp](src/Settings.cpp) reads three files: `/settings.json`, `/effects.json` and `/alarms.json`.
 
 - The files flashed from `data/` are **factory defaults**. On first boot each is copied to `<name>.json.save`, and from then on reads and writes go only to the `.save` copy. Because of this, uploading a new fs image does not change runtime state while `.save` files exist.
-- Runtime changes call `mySettings->saveLater()`. That debounces a write of all three files (about 5 s) inside `Settings::loop()`.
+- Runtime changes call `mySettings->saveLater(Settings::SaveSettings | SaveEffects | SaveAlarms)`, naming the files that changed. `Settings::loop()` writes them `saveDelay` ms (default 10 s) after the last change, and skips a file whose content hash is unchanged.
+- `settings.json` has a `version`. `Settings::migrate()` runs after loading and upgrades older saved files. Version 2 reset all effect speeds to 128 when speed changed meaning.
 - While a save is running, `busy` is set:
   - `processConfig` queues incoming messages into `pendingConfig`.
   - Button handling ignores input.

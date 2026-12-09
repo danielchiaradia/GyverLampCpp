@@ -36,7 +36,8 @@ uint8_t hue = 0;
 
 uint8_t waveRotation = 0;
 uint8_t waveScale = 16;
-uint8_t waveCount = 1;
+// Draw a second, mirrored wave. Formerly speed % 2 == 0.
+bool mirror = true;
 
 }
 
@@ -51,7 +52,6 @@ void WaveEffect::activate()
     waveScale = 256 / mySettings->matrixSettings.width;
 
     waveRotation = (settings.scale - 1) / 25;
-    waveCount = settings.speed % 2;
 }
 
 void WaveEffect::tick()
@@ -68,7 +68,7 @@ void WaveEffect::tick()
                                   n,
                                   ColorFromPalette(*myMatrix->GetColorPalette(settings.scale),
                                                    hue + x));
-            if (waveCount != 1)
+            if (mirror)
                 myMatrix->drawPixelXY(x,
                                       mySettings->matrixSettings.height - 1 - n,
                                       ColorFromPalette(*myMatrix->GetColorPalette(settings.scale),
@@ -83,7 +83,7 @@ void WaveEffect::tick()
                                   y,
                                   ColorFromPalette(*myMatrix->GetColorPalette(settings.scale),
                                                    hue + y));
-            if (waveCount != 1)
+            if (mirror)
                 myMatrix->drawPixelXY(mySettings->matrixSettings.width - 1 - n,
                                       y,
                                       ColorFromPalette(*myMatrix->GetColorPalette(settings.scale),
@@ -98,7 +98,7 @@ void WaveEffect::tick()
                                   n,
                                   ColorFromPalette(*myMatrix->GetColorPalette(settings.scale),
                                                    hue + x));
-            if (waveCount != 1)
+            if (mirror)
                 myMatrix->drawPixelXY(x,
                                       mySettings->matrixSettings.height - 1 - n,
                                       ColorFromPalette(*myMatrix->GetColorPalette(settings.scale),
@@ -113,7 +113,7 @@ void WaveEffect::tick()
                                   y,
                                   ColorFromPalette(*myMatrix->GetColorPalette(settings.scale),
                                                    hue + y));
-            if (waveCount != 1)
+            if (mirror)
                 myMatrix->drawPixelXY(mySettings->matrixSettings.width - 1 - n,
                                       y,
                                       ColorFromPalette(*myMatrix->GetColorPalette(settings.scale),
@@ -139,4 +139,17 @@ void WaveEffect::tick()
     }
 
     myMatrix->applyBlur2d(20);
+}
+
+void WaveEffect::initialize(const JsonObject &json)
+{
+    Effect::initialize(json);
+    if (json.containsKey(F("mirror"))) {
+        mirror = json[F("mirror")];
+    }
+}
+
+void WaveEffect::writeSettings(JsonObject &json)
+{
+    json[F("mirror")] = mirror;
 }

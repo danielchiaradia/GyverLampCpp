@@ -56,12 +56,23 @@ uint32_t logTimer = 0;
 bool setupMode = false;
 bool connectFinished = false;
 
+bool matrixWasWorking = true;
+
 void processMatrix()
 {
-    if (mySettings->generalSettings.working) {
+    const bool working = mySettings->generalSettings.working;
+    if (working != matrixWasWorking) {
+        matrixWasWorking = working;
+        if (working) {
+            effectsManager->resetTiming();
+        } else {
+            // Blank once; nothing needs sending while the lamp stays off.
+            myMatrix->clear(true);
+        }
+    }
+
+    if (working) {
         effectsManager->loop();
-    } else {
-        myMatrix->clear(true);
     }
 }
 
@@ -119,7 +130,7 @@ void processButton()
     if (button->isSingle() && !mySettings->busy) {
         Serial.println(F("Single button"));
         mySettings->generalSettings.working = !mySettings->generalSettings.working;
-        mySettings->saveLater();
+        mySettings->saveLater(Settings::SaveSettings);
         if (lampWebServer) {
             lampWebServer->update();
         }
@@ -144,7 +155,7 @@ void processButton()
         } else if (brightness == 255) {
             stepDirection = -1;
         }
-        mySettings->saveLater();
+        mySettings->saveLater(Settings::SaveEffects);
         if (lampWebServer) {
             lampWebServer->update();
         }
@@ -161,7 +172,7 @@ void processButton()
         Serial.printf_P(PSTR("Step button %d. brightness: %u\n"), stepDirection, brightness);
         effectsManager->activeEffect()->settings.brightness = brightness;
         myMatrix->setBrightness(brightness);
-        mySettings->saveLater();
+        mySettings->saveLater(Settings::SaveEffects);
         if (lampWebServer) {
             lampWebServer->update();
         }
@@ -253,6 +264,7 @@ void setup() {
     MyMatrix::Initialize();
 
     mySettings->readAlarms();
+    mySettings->migrate();
 #if defined(SONOFF)
     pinMode(relayPin, OUTPUT);
     pinMode(miniLedPin, OUTPUT);
@@ -318,6 +330,7 @@ void loop() {
 
     if (mySettings->generalSettings.logInterval > 0 && millis() - logTimer > mySettings->generalSettings.logInterval) {
         printFreeHeap();
+        effectsManager->logStats();
         logTimer = millis();
     }
 

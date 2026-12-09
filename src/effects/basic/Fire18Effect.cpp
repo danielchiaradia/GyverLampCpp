@@ -68,15 +68,15 @@ void Fire18Effect::deactivate()
 
 void Fire18Effect::tick()
 {
-    uint16_t ctrl1 = inoise16(11 * millis(), 0, 0);
-    uint16_t ctrl2 = inoise16(13 * millis(), 100000, 100000);
+    uint16_t ctrl1 = inoise16(11 * effectMillis(), 0, 0);
+    uint16_t ctrl2 = inoise16(13 * effectMillis(), 100000, 100000);
     uint16_t  ctrl = ((ctrl1 + ctrl2) / 2);
 
     for (int z = 0; z < numLayers; z++) {
         const uint16_t speed = speedArray[z];
         effectX[z] = 3 * ctrl * speed;
-        effectY[z] = 20 * millis() * speed;
-        effectZ[z] = 5 * millis() * speed ;
+        effectY[z] = 20 * effectMillis() * speed;
+        effectZ[z] = 5 * effectMillis() * speed ;
         effectScaleX[z] = ctrl1 / 2;
         effectScaleY[z] = ctrl2 / 2;
 

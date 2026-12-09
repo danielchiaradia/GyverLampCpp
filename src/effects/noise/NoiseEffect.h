@@ -12,12 +12,17 @@ public:
 protected:
     void fillNoise8();
     void fillNoiseLED();
+    // Integer z step for this frame: zVelocity * effectDelta(), remainder kept.
+    uint16_t zStep();
 
     uint8_t maxDimension = 0;
 
     uint16_t x = 0;
     uint16_t y = 0;
     uint16_t z = 0;
+    // Noise z units per second at 1x.
+    float zVelocity = 100.0f;
+    float zRemainder = 0.0f;
 
     uint8_t** noise = nullptr;
 

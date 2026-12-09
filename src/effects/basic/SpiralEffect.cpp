@@ -92,7 +92,7 @@ void SpiralEffect::activate()
 void SpiralEffect::tick()
 {
     myMatrix->applyBlur2d(20);
-    myMatrix->dimAll(255 - settings.speed / 10);
+    myMatrix->dimAll(253); // was 255 - speed / 10 at the old default speed 29
 
     boolean change = false;
 

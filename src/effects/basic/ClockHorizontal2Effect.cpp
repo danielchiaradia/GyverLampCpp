@@ -58,7 +58,6 @@ void ClockHorizontal2Effect::tick()
     myMatrix->setTextColor(minutesColor);
     myMatrix->print(time2);
 
-    myMatrix->show();
     delay(10);
 }
 

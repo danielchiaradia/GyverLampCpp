@@ -79,11 +79,69 @@ EffectsManager *object = nullptr;
 
 std::map<String, Effect*> effectsMap;
 
-uint32_t effectTimer = 0;
-
 uint8_t activeIndex = 0;
 
+// --- Frame timing ---
+// Most real time one frame may account for. After a stall (for example a flash
+// write) the animation simply continues instead of fast-forwarding.
+const uint32_t maxFrameDeltaMicros = 100000;
+// Most simulation steps run in one frame. Steps above that are dropped.
+const uint8_t maxStepsPerFrame = 8;
+
+bool timingReset = true;
+uint32_t lastFrameMicros = 0;
+// Effect clock in virtual microseconds. Runs at the active effect's speed
+// factor and never goes backwards, also across effect switches.
+uint64_t virtualMicros = 0;
+uint64_t lastTickVirtualMicros = 0;
+float lastTickDelta = 0.0f;
+// Simulation steps owed to a Stepped effect. Its fractional part is the
+// interpolation position between the last two steps.
+float stepAccumulator = 0.0f;
+
+// --- Statistics, printed by logStats() ---
+uint32_t statSince = 0;
+uint32_t statFrames = 0;
+uint32_t statSteps = 0;
+uint32_t statMaxGapMicros = 0;
+uint32_t statMaxWorkMicros = 0;
+uint64_t statShowMicros = 0;
+
+float speedFactor(const Effect *effect)
+{
+    if (!effect->speedAware) {
+        return 1.0f;
+    }
+    // 128 = 1x; every 42.5 doubles or halves: 0 = 0.125x, 255 = ~7.9x.
+    return powf(2.0f, (static_cast<int>(effect->settings.speed) - 128) / 42.5f);
+}
+
+void runTick(Effect *effect)
+{
+    lastTickDelta = (virtualMicros - lastTickVirtualMicros) / 1000000.0f;
+    lastTickVirtualMicros = virtualMicros;
+    effect->tick();
+    ++statSteps;
+}
+
 } // namespace
+
+uint32_t effectMillis()
+{
+    return static_cast<uint32_t>(virtualMicros / 1000);
+}
+
+float effectDelta()
+{
+    return lastTickDelta;
+}
+
+// FastLED reads time through this when built with -DUSE_GET_MILLISECOND_TIMER,
+// so beat*, beatsin* and EVERY_N_* follow the effect clock.
+uint32_t get_millisecond_timer()
+{
+    return effectMillis();
+}
 
 EffectsManager *EffectsManager::instance()
 {
@@ -124,17 +182,95 @@ void EffectsManager::processAllEffects()
 
 void EffectsManager::loop()
 {
-    if (activeIndex >= effects.size()) {
+    Effect *effect = activeEffect();
+    if (!effect) {
         return;
     }
 
-    if (effectTimer != 0 && (millis() - effectTimer) < activeEffect()->settings.speed) {
+    const uint32_t now = micros();
+    const uint32_t frameInterval = 1000000UL / mySettings->matrixSettings.fps;
+
+    if (timingReset) {
+        timingReset = false;
+        lastFrameMicros = now - frameInterval;
+        lastTickVirtualMicros = virtualMicros;
+        // Run the first step right away.
+        stepAccumulator = 1.0f;
+        myMatrix->snapshot();
+    }
+
+    const uint32_t gap = now - lastFrameMicros;
+    if (gap < frameInterval) {
+        return;
+    }
+    // Keep a steady cadence, but resynchronize after falling far behind.
+    lastFrameMicros = (gap > 2 * frameInterval) ? now : lastFrameMicros + frameInterval;
+
+    const uint32_t dt = min(gap, maxFrameDeltaMicros);
+    const float factor = speedFactor(effect);
+    virtualMicros += static_cast<uint64_t>(dt * factor);
+
+    uint32_t showStart = 0;
+    if (effect->timing == Effect::Timing::Continuous) {
+        runTick(effect);
+        showStart = micros();
         myMatrix->show();
+    } else {
+        stepAccumulator += dt / 1000000.0f * effect->baseRate * factor;
+        uint8_t steps = 0;
+        while (stepAccumulator >= 1.0f && steps < maxStepsPerFrame) {
+            myMatrix->snapshot();
+            runTick(effect);
+            stepAccumulator -= 1.0f;
+            ++steps;
+        }
+        if (stepAccumulator >= 1.0f) {
+            stepAccumulator -= floorf(stepAccumulator);
+        }
+
+        showStart = micros();
+        if (effect->interpolate) {
+            myMatrix->showInterpolated(static_cast<uint8_t>(stepAccumulator * 255.0f));
+        } else {
+            myMatrix->show();
+        }
+    }
+
+    const uint32_t end = micros();
+    ++statFrames;
+    statShowMicros += end - showStart;
+    statMaxGapMicros = max(statMaxGapMicros, gap);
+    statMaxWorkMicros = max(statMaxWorkMicros, end - now);
+}
+
+void EffectsManager::resetTiming()
+{
+    timingReset = true;
+}
+
+void EffectsManager::logStats()
+{
+    const uint32_t elapsed = millis() - statSince;
+    if (elapsed == 0 || statFrames == 0) {
         return;
     }
-    effectTimer = millis();
 
-    activeEffect()->Process();
+    const Effect *effect = activeEffect();
+    Serial.printf_P(PSTR("[fx] %s speed %u: %u.%u fps, %u.%u steps/s, show avg %u us, max frame %u us, max gap %u us\n"),
+                    effect ? effect->settings.id.c_str() : "-",
+                    effect ? effect->settings.speed : 0,
+                    statFrames * 1000 / elapsed, (statFrames * 10000 / elapsed) % 10,
+                    statSteps * 1000 / elapsed, (statSteps * 10000 / elapsed) % 10,
+                    static_cast<uint32_t>(statShowMicros / statFrames),
+                    statMaxWorkMicros,
+                    statMaxGapMicros);
+
+    statSince = millis();
+    statFrames = 0;
+    statSteps = 0;
+    statShowMicros = 0;
+    statMaxGapMicros = 0;
+    statMaxWorkMicros = 0;
 }
 
 void EffectsManager::next()
@@ -207,15 +343,16 @@ void EffectsManager::activateEffect(uint8_t index)
     myMatrix->setBrightness(effect->settings.brightness);
     Serial.printf_P(PSTR("Activating effect[%u]: %s\n"), index, effect->settings.name.c_str());
     effect->activate();
+    timingReset = true;
     lampWebServer->update();
-    mySettings->saveLater();
+    mySettings->saveLater(Settings::SaveSettings);
 }
 
 void EffectsManager::updateCurrentSettings(const JsonObject &json)
 {
     activeEffect()->initialize(json);
     myMatrix->setBrightness(activeEffect()->settings.brightness);
-    mySettings->saveLater();
+    mySettings->saveLater(Settings::SaveEffects);
 }
 
 void EffectsManager::updateSettingsById(const String &id, const JsonObject &json)
@@ -231,7 +368,7 @@ void EffectsManager::updateSettingsById(const String &id, const JsonObject &json
         }
     }
     myMatrix->setBrightness(activeEffect()->settings.brightness);
-    mySettings->saveLater();
+    mySettings->saveLater(Settings::SaveEffects);
 }
 
 uint8_t EffectsManager::count()
@@ -253,18 +390,23 @@ uint8_t EffectsManager::activeEffectIndex()
     return activeIndex;
 }
 
+// baseRate: simulation steps per second at speed 128 (1x), for Stepped
+// effects. Chosen so that 1x matches the look of the old default frame delay
+// (baseRate = 1000 / old delay in ms). Continuous effects ignore it.
 template <typename T>
-void RegisterEffect(const String &id)
+void RegisterEffect(const String &id, float baseRate = 10.0f)
 {
-    effectsMap[id] = new T(id);
+    Effect *effect = new T(id);
+    effect->baseRate = baseRate;
+    effectsMap[id] = effect;
 }
 
 EffectsManager::EffectsManager()
 {
     randomSeed(micros());
 
-    RegisterEffect<SparklesEffect>(F("Sparkles"));
-    RegisterEffect<FireEffect>(F("Fire"));
+    RegisterEffect<SparklesEffect>(F("Sparkles"), 8);
+    RegisterEffect<FireEffect>(F("Fire"), 27);
     RegisterEffect<VerticalRainbowEffect>(F("VerticalRainbow"));
     RegisterEffect<HorizontalRainbowEffect>(F("HorizontalRainbow"));
     RegisterEffect<ColorsEffect>(F("Colors"));
@@ -278,49 +420,49 @@ EffectsManager::EffectsManager()
     RegisterEffect<ForestNoiseEffect>(F("ForestNoise"));
     RegisterEffect<OceanNoiseEffect>(F("OceanNoise"));
     RegisterEffect<ColorEffect>(F("Color"));
-    RegisterEffect<SnowEffect>(F("Snow"));
-    RegisterEffect<MatrixEffect>(F("Matrix"));
-    RegisterEffect<LightersEffect>(F("Lighters"));
-    // RegisterEffect<ClockEffect>(F("Clock"));
-    // RegisterEffect<ClockHorizontal1Effect>(F("ClockHorizontal1"));
-    // RegisterEffect<ClockHorizontal2Effect>(F("ClockHorizontal2"));
-    // RegisterEffect<ClockHorizontal3Effect>(F("ClockHorizontal3"));
-    RegisterEffect<StarfallEffect>(F("Starfall"));
+    RegisterEffect<SnowEffect>(F("Snow"), 4);
+    RegisterEffect<MatrixEffect>(F("Matrix"), 4);
+    RegisterEffect<LightersEffect>(F("Lighters"), 8);
+    // RegisterEffect<ClockEffect>(F("Clock"), 4);
+    // RegisterEffect<ClockHorizontal1Effect>(F("ClockHorizontal1"), 4);
+    // RegisterEffect<ClockHorizontal2Effect>(F("ClockHorizontal2"), 4);
+    // RegisterEffect<ClockHorizontal3Effect>(F("ClockHorizontal3"), 4);
+    RegisterEffect<StarfallEffect>(F("Starfall"), 12.5f);
     RegisterEffect<DiagonalRainbowEffect>(F("DiagonalRainbow"));
-    RegisterEffect<WaterfallEffect>(F("Waterfall"));
+    RegisterEffect<WaterfallEffect>(F("Waterfall"), 10);
     RegisterEffect<TwirlRainbowEffect>(F("TwirlRainbow"));
-    RegisterEffect<PulseCirclesEffect>(F("PulseCircles"));
-    RegisterEffect<AnimationEffect>(F("Animation"));
-    RegisterEffect<StormEffect>(F("Storm"));
-    RegisterEffect<Matrix2Effect>(F("Matrix2"));
-    RegisterEffect<TrackingLightersEffect>(F("TrackingLighters"));
-    RegisterEffect<LightBallsEffect>(F("LightBalls"));
-    RegisterEffect<MovingCubeEffect>(F("MovingCube"));
+    RegisterEffect<PulseCirclesEffect>(F("PulseCircles"), 10);
+    RegisterEffect<AnimationEffect>(F("Animation"), 10);
+    RegisterEffect<StormEffect>(F("Storm"), 10);
+    RegisterEffect<Matrix2Effect>(F("Matrix2"), 10);
+    RegisterEffect<TrackingLightersEffect>(F("TrackingLighters"), 10);
+    RegisterEffect<LightBallsEffect>(F("LightBalls"), 10);
+    RegisterEffect<MovingCubeEffect>(F("MovingCube"), 10);
     RegisterEffect<WhiteColorEffect>(F("WhiteColor"));
-    RegisterEffect<PulsingCometEffect>(F("PulsingComet"));
-    RegisterEffect<DoubleCometsEffect>(F("DoubleComets"));
-    RegisterEffect<TripleCometsEffect>(F("TripleComets"));
-    RegisterEffect<RainbowCometEffect>(F("RainbowComet"));
-    RegisterEffect<ColorCometEffect>(F("ColorComet"));
-    RegisterEffect<MovingFlameEffect>(F("MovingFlame"));
-    RegisterEffect<FractorialFireEffect>(F("FractorialFire"));
-    RegisterEffect<RainbowKiteEffect>(F("RainbowKite"));
-    RegisterEffect<BouncingBallsEffect>(F("BouncingBalls"));
-    RegisterEffect<SpiralEffect>(F("Spiral"));
+    RegisterEffect<PulsingCometEffect>(F("PulsingComet"), 10);
+    RegisterEffect<DoubleCometsEffect>(F("DoubleComets"), 10);
+    RegisterEffect<TripleCometsEffect>(F("TripleComets"), 10);
+    RegisterEffect<RainbowCometEffect>(F("RainbowComet"), 10);
+    RegisterEffect<ColorCometEffect>(F("ColorComet"), 10);
+    RegisterEffect<MovingFlameEffect>(F("MovingFlame"), 10);
+    RegisterEffect<FractorialFireEffect>(F("FractorialFire"), 10);
+    RegisterEffect<RainbowKiteEffect>(F("RainbowKite"), 10);
+    RegisterEffect<BouncingBallsEffect>(F("BouncingBalls"), 10);
+    RegisterEffect<SpiralEffect>(F("Spiral"), 34);
     RegisterEffect<MetaBallsEffect>(F("MetaBalls"));
     RegisterEffect<SinusoidEffect>(F("Sinusoid"));
-    RegisterEffect<WaterfallPaletteEffect>(F("WaterfallPalette"));
-    RegisterEffect<RainEffect>(F("Rain"));
-    RegisterEffect<PrismataEffect>(F("Prismata"));
-    RegisterEffect<FlockEffect>(F("Flock"));
-    RegisterEffect<WhirlEffect>(F("Whirl"));
-    RegisterEffect<WaveEffect>(F("Wave"));
-    RegisterEffect<Fire12Effect>(F("Fire12"));
-    RegisterEffect<Fire18Effect>(F("Fire18"));
-    RegisterEffect<RainNeoEffect>(F("RainNeo"));
-    RegisterEffect<TwinklesEffect>(F("Twinkles"));
-//    RegisterEffect<SoundEffect>(F("Sound"));
-//    RegisterEffect<SoundStereoEffect>(F("Stereo"));
-    RegisterEffect<ScrollingTextEffect>(F("Text"));
-    RegisterEffect<AlarmBlinkEffect>(F("AlarmBlink"));
+    RegisterEffect<WaterfallPaletteEffect>(F("WaterfallPalette"), 10);
+    RegisterEffect<RainEffect>(F("Rain"), 10);
+    RegisterEffect<PrismataEffect>(F("Prismata"), 10);
+    RegisterEffect<FlockEffect>(F("Flock"), 10);
+    RegisterEffect<WhirlEffect>(F("Whirl"), 100);
+    RegisterEffect<WaveEffect>(F("Wave"), 10);
+    RegisterEffect<Fire12Effect>(F("Fire12"), 10);
+    RegisterEffect<Fire18Effect>(F("Fire18"), 29);
+    RegisterEffect<RainNeoEffect>(F("RainNeo"), 12);
+    RegisterEffect<TwinklesEffect>(F("Twinkles"), 20);
+//    RegisterEffect<SoundEffect>(F("Sound"), 10);
+//    RegisterEffect<SoundStereoEffect>(F("Stereo"), 10);
+    RegisterEffect<ScrollingTextEffect>(F("Text"), 18);
+    RegisterEffect<AlarmBlinkEffect>(F("AlarmBlink"), 18);
 }

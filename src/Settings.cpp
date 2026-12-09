@@ -18,9 +18,51 @@ const size_t serializeSize = 512 * 22;
 
 Settings *object = nullptr;
 
-bool settingsChanged = false;
+// Settings::SaveWhat bits of the files that have unsaved changes.
+uint8_t pendingSave = 0;
 uint32_t settingsSaveTimer = 0;
-uint32_t settingsSaveInterval = 5000;
+
+// MD5 of the content last written to each file, to skip unchanged writes.
+String lastSettingsHash;
+String lastEffectsHash;
+String lastAlarmsHash;
+
+// Print sink that hashes whatever is written to it, so a JSON document can be
+// hashed without serializing it into a buffer first.
+class Md5Print : public Print
+{
+public:
+    Md5Print() { builder.begin(); }
+
+    size_t write(uint8_t c) override
+    {
+        builder.add(&c, 1);
+        return 1;
+    }
+
+    size_t write(const uint8_t *buffer, size_t size) override
+    {
+        builder.add(const_cast<uint8_t *>(buffer), size);
+        return size;
+    }
+
+    String result()
+    {
+        builder.calculate();
+        return builder.toString();
+    }
+
+private:
+    MD5Builder builder;
+};
+
+// Sets Settings::busy for its lifetime, so every return path clears it.
+class BusyGuard
+{
+public:
+    BusyGuard() { mySettings->busy = true; }
+    ~BusyGuard() { mySettings->busy = false; }
+};
 
 const char* settingsFileName PROGMEM = "/settings.json";
 const char* effectsFileName PROGMEM = "/effects.json";
@@ -120,14 +162,14 @@ Settings *Settings::instance()
     return object;
 }
 
-void Settings::Initialize(uint32_t saveInterval)
+void Settings::Initialize()
 {
     if (object) {
         return;
     }
 
     Serial.println(F("Initializing Settings"));
-    object = new Settings(saveInterval);
+    object = new Settings();
 }
 
 size_t Settings::jsonSerializeSize()
@@ -137,12 +179,19 @@ size_t Settings::jsonSerializeSize()
 
 void Settings::loop()
 {
-    if (settingsChanged && (millis() - settingsSaveTimer) > settingsSaveInterval) {
-        settingsChanged = false;
+    if (pendingSave && (millis() - settingsSaveTimer) > generalSettings.saveDelay) {
+        const uint8_t what = pendingSave;
+        pendingSave = 0;
         settingsSaveTimer = millis();
-        saveSettings();
-        saveEffects();
-        saveAlarms();
+        if (what & SaveSettings) {
+            saveSettings();
+        }
+        if (what & SaveEffects) {
+            saveEffects();
+        }
+        if (what & SaveAlarms) {
+            saveAlarms();
+        }
 
         if (pendingConfig.size()) {
             for (const String &config : pendingConfig) {
@@ -160,101 +209,87 @@ void Settings::loop()
     }
 }
 
-void Settings::saveLater()
+void Settings::saveLater(uint8_t what)
 {
-    settingsChanged = true;
+    pendingSave |= what;
     settingsSaveTimer = millis();
 }
 
+namespace {
+
+// Writes json to path unless it is identical to what was last written there.
+// Returns false only when writing failed.
+bool writeJsonIfChanged(const char *path, const JsonDocument &json, String &lastHash)
+{
+    Md5Print md5;
+    serializeJson(json, md5);
+    const String hash = md5.result();
+    if (hash == lastHash) {
+        Serial.println(F("unchanged, skipped"));
+        return true;
+    }
+
+    File file = FLASHFS.open(path, "w");
+    if (!file) {
+        Serial.println(F("error opening file!"));
+        return false;
+    }
+    const size_t written = serializeJson(json, file);
+    file.close();
+    if (written == 0) {
+        Serial.println(F("failed to serialize!"));
+        return false;
+    }
+
+    lastHash = hash;
+    Serial.println(F("done"));
+    return true;
+}
+
+} // namespace
+
 void Settings::saveSettings()
 {
-    busy = true;
-
+    BusyGuard guard;
     Serial.print(F("Saving settings... "));
-
-    File file = FLASHFS.open(settingsFileNameSave, "w");
-    if (!file) {
-        Serial.println(F("Error opening settings file from FLASHFS!"));
-        return;
-    }
 
     DynamicJsonDocument json(serializeSize);
     JsonObject root = json.to<JsonObject>();
     buildSettingsJson(root);
 
-    if (serializeJson(json, file) == 0) {
-        Serial.println(F("Failed to serialize settings"));
-        saveLater();
+    if (!writeJsonIfChanged(settingsFileNameSave, json, lastSettingsHash)) {
+        saveLater(SaveSettings);
     }
-
-    if (file) {
-        file.close();
-    }
-    Serial.println(F("Done!"));
-
-    busy = false;
 }
 
 void Settings::saveEffects()
 {
-    busy = true;
-
+    BusyGuard guard;
     Serial.print(F("Saving effects... "));
-
-    File file = FLASHFS.open(effectsFileNameSave, "w");
-    if (!file) {
-        Serial.println(F("Error opening effects file from FLASHFS!"));
-        return;
-    }
 
     DynamicJsonDocument json(serializeSize);
     JsonArray root = json.to<JsonArray>();
     buildEffectsJson(root);
 
-    if (serializeJson(json, file) == 0) {
-        Serial.println(F("Failed to serialize effects"));
-        saveLater();
+    if (writeJsonIfChanged(effectsFileNameSave, json, lastEffectsHash)) {
+        effectMD5 = lastEffectsHash;
+    } else {
+        saveLater(SaveEffects);
     }
-    if (file) {
-        file.close();
-    }
-
-    file = FLASHFS.open(effectsFileNameSave, "r");
-    mySettings->effectMD5 = calculateMD5(file);
-    file.close();
-
-    Serial.println(F("Done!"));
-
-    busy = false;
 }
 
 void Settings::saveAlarms()
 {
-    busy = true;
-
+    BusyGuard guard;
     Serial.print(F("Saving alarms... "));
 
-    File file = FLASHFS.open(alarmsFileNameSave, "w");
-    if (!file) {
-        Serial.println(F("Error opening alarms file from FLASHFS!"));
-        return;
-    }
-
-    DynamicJsonDocument json(serializeSize);
+    DynamicJsonDocument json(1024);
     JsonArray root = json.to<JsonArray>();
     alarmManager->buildAlarmJson(root);
 
-    if (serializeJson(json, file) == 0) {
-        Serial.println(F("Failed to serialize alarms"));
-        saveLater();
+    if (!writeJsonIfChanged(alarmsFileNameSave, json, lastAlarmsHash)) {
+        saveLater(SaveAlarms);
     }
-    if (file) {
-        file.close();
-    }
-
-    Serial.println(F("Done!"));
-
-    busy = false;
 }
 
 void Settings::writeEffectsMqtt(JsonArray &array)
@@ -307,11 +342,11 @@ void Settings::processConfig(const String &message, uint32_t source)
             } else {
                 effectsManager->updateSettingsById(id, effect);
             }
-            saveLater();
+            saveLater(SaveEffects);
         } else if (event == F("ALARMS_CHANGED")) {
             JsonArray jsonData = doc[F("data")].as<JsonArray>();
             alarmManager->processAlarmSettings(jsonData);
-            saveLater();
+            saveLater(SaveAlarms);
         }
     }
 
@@ -354,6 +389,27 @@ void Settings::processCommandMqtt(const String &message)
     }
 
     lampWebServer->update();
+}
+
+void Settings::migrate()
+{
+    if (generalSettings.configVersion >= currentConfigVersion) {
+        return;
+    }
+
+    Serial.printf_P(PSTR("Migrating settings from version %u to %u\n"),
+                    generalSettings.configVersion, currentConfigVersion);
+
+    if (generalSettings.configVersion < 2) {
+        // Speed used to be a frame delay in ms. Its new meaning is a relative
+        // speed, so old values are meaningless: reset to 1x.
+        for (Effect *effect : effectsManager->effects) {
+            effect->settings.speed = 128;
+        }
+    }
+
+    generalSettings.configVersion = currentConfigVersion;
+    saveLater(SaveSettings | SaveEffects);
 }
 
 bool Settings::readSettings()
@@ -432,6 +488,10 @@ bool Settings::readSettings()
        }
        if (matrixObject.containsKey(F("dither"))) {
            matrixSettings.dither = matrixObject[F("dither")];
+       }
+       if (matrixObject.containsKey(F("fps"))) {
+           const uint8_t fps = matrixObject[F("fps")];
+           matrixSettings.fps = constrain(fps, 10, 100);
        }
     }
 
@@ -517,6 +577,14 @@ bool Settings::readSettings()
 
     if (root.containsKey(F("logInterval"))) {
         generalSettings.logInterval = root[F("logInterval")];
+    }
+
+    if (root.containsKey(F("version"))) {
+        generalSettings.configVersion = root[F("version")];
+    }
+
+    if (root.containsKey(F("saveDelay"))) {
+        generalSettings.saveDelay = root[F("saveDelay")];
     }
 
     if (root.containsKey(F("activeEffect"))) {
@@ -657,8 +725,10 @@ String Settings::calculateMD5(File &file) {
 
 void Settings::buildSettingsJson(JsonObject &root)
 {
+    root[F("version")] = generalSettings.configVersion;
     root[F("activeEffect")] = effectsManager->activeEffectIndex();
     root[F("logInterval")] = generalSettings.logInterval;
+    root[F("saveDelay")] = generalSettings.saveDelay;
     root[F("working")] = generalSettings.working;
 
     JsonObject matrixObject = root.createNestedObject(F("matrix"));
@@ -671,6 +741,7 @@ void Settings::buildSettingsJson(JsonObject &root)
     matrixObject[F("currentLimit")] = matrixSettings.currentLimit;
     matrixObject[F("rotation")] = matrixSettings.rotation;
     matrixObject[F("dither")] = matrixSettings.dither;
+    matrixObject[F("fps")] = matrixSettings.fps;
 
     JsonObject connectionObject = root.createNestedObject(F("connection"));
     connectionObject[F("mdns")] = connectionSettings.mdns;
@@ -738,10 +809,8 @@ void Settings::buildJsonMqtt(JsonObject &root)
     effectsManager->activeEffect()->writeSettings(root);
 }
 
-Settings::Settings(uint32_t saveInterval)
+Settings::Settings()
 {
-    settingsSaveInterval = saveInterval;
-
     connectionSettings.mdns = F("firelamp");
     connectionSettings.apName = F("Fire Lamp");
     connectionSettings.ntpServer = F("europe.pool.ntp.org");

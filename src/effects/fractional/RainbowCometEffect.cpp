@@ -9,7 +9,7 @@ RainbowCometEffect::RainbowCometEffect(const String &id)
 void RainbowCometEffect::tick()
 {
     myMatrix->dimAll(254); // < -- затухание эффекта для последующего кадра
-    CRGB _eNs_color = CHSV(millis() / settings.scale * 2, 255, 255);
+    CRGB _eNs_color = CHSV(effectMillis() / settings.scale * 2, 255, 255);
     myMatrix->drawPixelXY(myMatrix->getCenterX(), myMatrix->getCenterY(), _eNs_color);
     myMatrix->drawPixelXY(myMatrix->getCenterX() + 1, myMatrix->getCenterY(), _eNs_color);
     myMatrix->drawPixelXY(myMatrix->getCenterX(), myMatrix->getCenterY() + 1, _eNs_color);

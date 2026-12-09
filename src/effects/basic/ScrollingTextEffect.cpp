@@ -18,7 +18,7 @@ uint8_t indexx = 0;
 ScrollingTextEffect::ScrollingTextEffect(const String &id)
     : Effect(id)
 {
-
+    interpolate = false;
 }
 
 void ScrollingTextEffect::tick()
@@ -50,8 +50,6 @@ void ScrollingTextEffect::tick()
     myMatrix->setCursor(posx, posy);
     myMatrix->print(output);
 
-    myMatrix->show();
-    delay(10);
     myMatrix->setPassThruColor(0);
 }
 

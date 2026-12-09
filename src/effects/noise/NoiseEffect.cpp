@@ -3,6 +3,7 @@
 NoiseEffect::NoiseEffect(const String &id)
     : Effect(id)
 {
+    timing = Timing::Continuous;
 }
 
 void NoiseEffect::activate()
@@ -45,15 +46,22 @@ void NoiseEffect::fillNoise8()
             noise[i][j] = val;
         }
     }
-    z += settings.speed;
+    z += zStep();
+}
+
+uint16_t NoiseEffect::zStep()
+{
+    zRemainder += zVelocity * effectDelta();
+    const uint16_t step = static_cast<uint16_t>(zRemainder);
+    zRemainder -= step;
+    return step;
 }
 
 void NoiseEffect::fillNoiseLED()
 {
-    uint8_t dataSmoothing = 0;
-    if (settings.speed < 50) {
-        dataSmoothing = 200 - (settings.speed * 4);
-    }
+    // Blend with the previous frame. Formerly 200 - speed * 4 with the old
+    // default speed of 1.
+    const uint8_t dataSmoothing = 196;
     for (uint8_t i = 0; i < maxDimension; i++) {
         uint16_t ioffset = settings.scale * i;
         if (i % 3 == 0) {
@@ -80,11 +88,9 @@ void NoiseEffect::fillNoiseLED()
             noise[i][j] = data;
         }
     }
-    z += settings.speed;
-
-    // apply slow drift to X and Y, just for visual variation.
-    x += settings.speed / 8;
-    y -= settings.speed / 16;
+    // x and y used to drift by speed / 8 and speed / 16, which was 0 at the
+    // old default speed of 1.
+    z += zStep();
 
     for (uint8_t i = 0; i < mySettings->matrixSettings.width; i++) {
         if (i % 3 == 0) {

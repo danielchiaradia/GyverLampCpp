@@ -21,7 +21,8 @@ public:
     struct EffectSettings {
         String id;
         String name;
-        uint8_t speed = 1;
+        // Relative speed: 128 = 1x, each 42.5 steps doubles/halves (0.125x .. ~8x).
+        uint8_t speed = 128;
         uint8_t scale = 100;
         uint8_t brightness = 80;
         bool enabled = true;
@@ -32,6 +33,10 @@ public:
         bool working = true;
         bool soundControl = false;
         uint32_t logInterval = 0;
+        // Settings format version. Below currentConfigVersion, a migration runs after loading.
+        uint8_t configVersion = 0;
+        // Write changes to flash this many ms after the last change.
+        uint32_t saveDelay = 10000;
     };
 
     struct MatrixSettings {
@@ -51,6 +56,8 @@ public:
         uint16_t currentLimit = 1000;
         uint8_t rotation = 3;
         bool dither = true;
+        // LED refresh rate in frames per second.
+        uint8_t fps = 50;
     };
 
     struct ConenctionSettings {
@@ -84,16 +91,27 @@ public:
         uint8_t state = 0;
     };
 
+    // Which files a change needs written; combine with |.
+    enum SaveWhat : uint8_t {
+        SaveSettings = 1,
+        SaveEffects = 2,
+        SaveAlarms = 4,
+        SaveAll = SaveSettings | SaveEffects | SaveAlarms
+    };
+
+    // 2: effect speed changed from "frame delay in ms" to "relative speed, 128 = 1x".
+    static const uint8_t currentConfigVersion = 2;
+
     String effectMD5;
 
     static Settings *instance();
-    static void Initialize(uint32_t saveInterval = 3000);
+    static void Initialize();
 
     size_t jsonSerializeSize();
 
     void loop();
     void reset();
-    void saveLater();
+    void saveLater(uint8_t what = SaveAll);
     void saveSettings();
     void saveEffects();
     void saveAlarms();
@@ -111,6 +129,7 @@ public:
     bool readSettings();
     bool readEffects();
     bool readAlarms();
+    void migrate();
 
     GeneralSettings generalSettings;
     MatrixSettings matrixSettings;
@@ -121,7 +140,7 @@ public:
     bool busy = false;
 
 protected:
-    Settings(uint32_t saveInterval = 3000);
+    Settings();
 
 private:
     String calculateMD5(File &file);

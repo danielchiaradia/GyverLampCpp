@@ -39,7 +39,6 @@ void ClockEffect::tick()
         myMatrix->setCursor(-13, 5);
     }
     myMatrix->print(getClockTime());
-    myMatrix->show();
     delay(10);
 
     hoursNum = !hoursNum;
